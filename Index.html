@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>숫자 섬 탐험: 뺄셈 대모험</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Jua&display=swap');
+        body {
+            font-family: 'Jua', sans-serif;
+            background-color: #e0f2fe;
+            touch-action: manipulation;
+        }
+        .island-bg {
+            background: linear-gradient(180deg, #87CEEB 0%, #E0F2FE 100%);
+        }
+        .card {
+            box-shadow: 0 10px 0 #cbd5e1;
+        }
+        .btn-active:active {
+            transform: translateY(4px);
+            box-shadow: 0 4px 0 #1e40af;
+        }
+    </style>
+</head>
+<body class="island-bg min-h-screen flex flex-col items-center p-4">
+
+    <!-- Start Screen -->
+    <div id="start-screen" class="w-full max-w-md bg-white rounded-3xl p-8 mt-10 text-center card border-4 border-blue-400">
+        <h1 class="text-4xl text-blue-600 mb-6">🏝️ 숫자 섬 탐험</h1>
+        <p class="text-xl mb-8 text-gray-600">보물을 찾으러 떠나볼까요?</p>
+        
+        <div class="space-y-4">
+            <button onclick="startGame(10)" class="w-full py-4 bg-yellow-400 hover:bg-yellow-500 text-2xl rounded-2xl border-b-8 border-yellow-600 btn-active">👣 10단계 탐험</button>
+            <button onclick="startGame(20)" class="w-full py-4 bg-orange-400 hover:bg-orange-500 text-2xl rounded-2xl border-b-8 border-orange-600 btn-active">🏃 20단계 탐험</button>
+            <button onclick="startGame(30)" class="w-full py-4 bg-red-400 hover:bg-red-500 text-2xl rounded-2xl border-b-8 border-red-600 btn-active">🏆 30단계 탐험</button>
+        </div>
+    </div>
+
+    <!-- Game Screen -->
+    <div id="game-screen" class="hidden w-full max-w-md">
+        <div class="flex justify-between items-center mb-4 bg-white p-3 rounded-full border-2 border-blue-200 shadow-sm">
+            <span id="progress-text" class="text-xl text-blue-600">탐험 중: 1 / 10</span>
+            <div class="w-32 bg-gray-200 h-4 rounded-full overflow-hidden">
+                <div id="progress-bar" class="bg-green-400 h-full w-0 transition-all duration-300"></div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-8 card border-4 border-blue-400 text-center relative">
+            <div id="feedback-icon" class="hidden absolute top-4 right-4 text-4xl"></div>
+            
+            <!-- Question Area -->
+            <div class="flex flex-col items-center justify-center mb-8">
+                <div class="text-6xl tracking-widest text-gray-800 flex flex-col items-end space-y-2">
+                    <span id="num1">542</span>
+                    <span class="border-b-4 border-gray-800 w-full flex justify-between">
+                        <span class="mr-4">-</span>
+                        <span id="num2">218</span>
+                    </span>
+                </div>
+                <input type="number" id="user-answer" placeholder="?" 
+                    class="mt-6 w-40 text-center text-5xl p-2 border-4 border-dashed border-blue-300 rounded-xl focus:outline-none focus:border-blue-500">
+            </div>
+
+            <button id="submit-btn" onclick="checkAnswer()" 
+                class="w-full py-4 bg-blue-500 hover:bg-blue-600 text-white text-3xl rounded-2xl border-b-8 border-blue-800 btn-active">확인!</button>
+        </div>
+        
+        <div class="mt-8 flex justify-center">
+             <span id="explorer-icon" class="text-5xl transition-all duration-500 transform">🤠</span>
+        </div>
+    </div>
+
+    <!-- Result Screen -->
+    <div id="result-screen" class="hidden w-full max-w-md bg-white rounded-3xl p-6 mt-4 card border-4 border-green-400">
+        <h2 class="text-3xl text-center text-green-600 mb-4">💎 탐험 성공!</h2>
+        <p id="final-score" class="text-center text-xl mb-6 font-bold"></p>
+        
+        <div class="overflow-y-auto max-h-64 mb-6 bg-gray-50 rounded-xl p-4 border border-gray-200" id="wrong-answers-list">
+            <!-- Wrong answers will be injected here -->
+        </div>
+
+        <button onclick="location.reload()" 
+            class="w-full py-4 bg-gray-500 hover:bg-gray-600 text-white text-2xl rounded-2xl border-b-8 border-gray-700 btn-active">처음으로 돌아가기</button>
+    </div>
+
+    <script>
+        let totalQuestions = 0;
+        let currentQuestionIdx = 0;
+        let score = 0;
+        let questions = [];
+        let wrongAnswers = [];
+
+        function generateProblem() {
+            // 백의 자리 뺄셈, 받아내림 1회 조건
+            // 1. 일의 자리에서 빌려오는 경우 (십의 자리는 n1 > n2, 일의 자리는 n1 < n2)
+            // 2. 십의 자리에서 빌려오는 경우 (십의 자리는 n1 < n2, 일의 자리는 n1 > n2)
+            
+            let type = Math.random() > 0.5 ? 'ones' : 'tens';
+            let n1, n2;
+
+            if (type === 'ones') {
+                // 일의 자리에서 받아내림 발생
+                let h = Math.floor(Math.random() * 7) + 2; // 2~8
+                let t = Math.floor(Math.random() * 8) + 1; // 1~8
+                let o = Math.floor(Math.random() * 8);     // 0~7
+                n1 = h * 100 + t * 10 + o;
+
+                let h2 = Math.floor(Math.random() * h);
+                let t2 = Math.floor(Math.random() * t); 
+                let o2 = Math.floor(Math.random() * (9 - (o+1) + 1)) + (o+1); // o보다 큰 수
+                n2 = h2 * 100 + t2 * 10 + o2;
+            } else {
+                // 십의 자리에서 받아내림 발생
+                let h = Math.floor(Math.random() * 7) + 2; // 2~8
+                let t = Math.floor(Math.random() * 8);     // 0~7
+                let o = Math.floor(Math.random() * 9) + 1; // 1~9
+                n1 = h * 100 + t * 10 + o;
+
+                let h2 = Math.floor(Math.random() * h);
+                let t2 = Math.floor(Math.random() * (9 - (t+1) + 1)) + (t+1); // t보다 큰 수
+                let o2 = Math.floor(Math.random() * o);
+                n2 = h2 * 100 + t2 * 10 + o2;
+            }
+
+            return { n1, n2, ans: n1 - n2 };
+        }
+
+        function startGame(num) {
+            totalQuestions = num;
+            currentQuestionIdx = 0;
+            score = 0;
+            wrongAnswers = [];
+            questions = [];
+
+            for (let i = 0; i < totalQuestions; i++) {
+                questions.push(generateProblem());
+            }
+
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            showQuestion();
+        }
+
+        function showQuestion() {
+            const q = questions[currentQuestionIdx];
+            document.getElementById('num1').innerText = q.n1;
+            document.getElementById('num2').innerText = q.n2;
+            document.getElementById('user-answer').value = '';
+            document.getElementById('user-answer').focus();
+            document.getElementById('progress-text').innerText = `탐험 중: ${currentQuestionIdx + 1} / ${totalQuestions}`;
+            
+            const progress = ((currentQuestionIdx) / totalQuestions) * 100;
+            document.getElementById('progress-bar').style.width = `${progress}%`;
+            
+            // Move explorer icon
+            document.getElementById('explorer-icon').style.marginLeft = `${(currentQuestionIdx / totalQuestions) * 80}%`;
+        }
+
+        function checkAnswer() {
+            const userVal = parseInt(document.getElementById('user-answer').value);
+            const q = questions[currentQuestionIdx];
+            const icon = document.getElementById('feedback-icon');
+
+            if (isNaN(userVal)) return;
+
+            icon.classList.remove('hidden');
+            if (userVal === q.ans) {
+                score++;
+                icon.innerText = '⭕';
+                icon.style.color = '#4ade80';
+            } else {
+                icon.innerText = '❌';
+                icon.style.color = '#f87171';
+                wrongAnswers.push({
+                    q: `${q.n1} - ${q.n2}`,
+                    user: userVal,
+                    correct: q.ans
+                });
+            }
+
+            // 잠시 후 다음 문제로
+            setTimeout(() => {
+                icon.classList.add('hidden');
+                currentQuestionIdx++;
+                if (currentQuestionIdx < totalQuestions) {
+                    showQuestion();
+                } else {
+                    showResult();
+                }
+            }, 800);
+        }
+
+        function showResult() {
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.remove('hidden');
+            document.getElementById('final-score').innerText = `${totalQuestions}문제 중 ${score}문제를 맞혔어요!`;
+
+            const listDiv = document.getElementById('wrong-answers-list');
+            if (wrongAnswers.length === 0) {
+                listDiv.innerHTML = '<p class="text-center text-blue-500 text-lg">우와! 다 맞혔어요! 완벽한 탐험가예요! 🌟</p>';
+            } else {
+                let html = '<p class="font-bold mb-2 text-red-500">다시 확인해볼까요?</p>';
+                wrongAnswers.forEach((item, idx) => {
+                    html += `
+                        <div class="mb-3 p-3 bg-white rounded-lg border border-gray-200">
+                            <div class="text-lg">${item.q} = <span class="text-red-500">${item.user}</span> (X)</div>
+                            <div class="text-lg text-green-600">정답은? <span class="font-bold">${item.correct}</span> 이에요!</div>
+                        </div>
+                    `;
+                });
+                listDiv.innerHTML = html;
+            }
+        }
+
+        // Enter key support
+        document.getElementById('user-answer').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                checkAnswer();
+            }
+        });
+    </script>
+</body>
+</html>
